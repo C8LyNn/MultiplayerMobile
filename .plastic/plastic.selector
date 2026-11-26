@@ -1,0 +1,4 @@
+repository "SieciumMobilante/SieciumMobilante@20067352040167@cloud"
+  path "/"
+    br "/main"
+    co "/main"
