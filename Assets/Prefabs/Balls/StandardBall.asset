@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e55a3782b7676e847a126e49bd90d3d9, type: 3}
+  m_Name: StandardBall
+  m_EditorClassIdentifier: Assembly-CSharp::BallData
+  displayName: Standard
+  icon: {fileID: 0}
+  maxHp: 20
+  mass: 1
+  airDrag: 1.5
+  angularDrag: 5
+  freezeRotation: 1
+  material: {fileID: 0}
+  maxShotSpeed: 12
+  minShotSpeed: 2
+  stopSpeed: 0.15
+  stopDelay: 0.2
+  minImpactSpeed: 2
+  damagePerSpeed: 1
+  maxImpactDamage: 10

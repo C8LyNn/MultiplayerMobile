@@ -1,13 +1,13 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-public class BallMovement : MonoBehaviour
+public class BallMovementTest : MonoBehaviour
 {
     #region Physics Data
 
     [Header("Physics Data")]
     public float maxBallSpeed;
-    public float maxBallDragDistance;
+    public float maxBallDragLineDistance;
 
     public float ballFriction; //it's called "linearDamping" in RigidBody2D
 
