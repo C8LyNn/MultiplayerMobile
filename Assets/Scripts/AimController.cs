@@ -5,33 +5,25 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 #endif
 
-/// <summary>
-/// Celowanie i strzał: kliknij własną kulkę, przytrzymaj, przeciągnij i puść.
-/// Jeden centralny kontroler (bez handlerów na każdej kulce). Działa lokalnie;
-/// na koniec wysyła JEDEN RPC do serwera: którą kulką, w którą stronę, z jaką mocą (0..1).
-/// Serwer waliduje i wylicza prędkość z BallData, więc klient nie może jej podrobić.
-///
-/// Umieść na pustym obiekcie w scenie gry. Wymaga kamery ortograficznej (2D).
-/// </summary>
 public class AimController : MonoBehaviour
 {
     [SerializeField] Camera cam;
-    [Tooltip("Warstwa kulek (ta sama, co w prefabach kulek).")]
+    [Tooltip("Ball layer (same as in the ball prefabs).")]
     [SerializeField] LayerMask ballMask;
 
-    [Tooltip("Zapas (jedn. świata) wokół punktu dotyku, w którym szukamy kulki. Ułatwia trafienie palcem.")]
+    [Tooltip("Margin (world units) around the touch point in which a ball is searched for. Makes it easier to hit with a finger.")]
     [SerializeField] float pickRadius = 0.2f;
 
-    [Tooltip("Długość przeciągnięcia (jedn. świata) odpowiadająca 100% mocy.")]
+    [Tooltip("Drag length (world units) corresponding to 100% power.")]
     [SerializeField] float maxDragDistance = 3f;
 
-    [Tooltip("Krótsze przeciągnięcie anuluje strzał (zapobiega przypadkowym kliknięciom).")]
+    [Tooltip("Shorter drags cancel the shot (prevents accidental clicks).")]
     [SerializeField] float minDragDistance = 0.3f;
 
-    [Tooltip("false: kulka leci w stronę przeciągnięcia (wg instrukcji gry). true: styl procy (leci w przeciwną).")]
+    [Tooltip("false: ball flies in the drag direction (per the game rules). true: slingshot style (flies the opposite way).")]
     [SerializeField] bool slingshotMode = false;
 
-    [Header("Podgląd (opcjonalnie)")]
+    [Header("Preview (optional)")]
     [SerializeField] LineRenderer aimLine;
     [SerializeField] float maxLineLength = 3f;
 
@@ -67,7 +59,6 @@ public class AimController : MonoBehaviour
 
         if (selected == null) return;
 
-        // Tura mogła się zmienić w trakcie przeciągania (limit czasu, rozłączenie).
         if (!gm.CanLocalShoot(selected))
         {
             Cancel();
@@ -111,7 +102,7 @@ public class AimController : MonoBehaviour
                 bestDistSqr = d;
             }
         }
-        selected = best;   // wybór robimy raz, na początku przeciągnięcia
+        selected = best;
     }
 
     void Fire(Vector2 direction, float power01)
@@ -131,7 +122,6 @@ public class AimController : MonoBehaviour
         aimLine.enabled = true;
         aimLine.SetPosition(0, origin);
         aimLine.SetPosition(1, origin + direction * (maxLineLength * power01));
-        // Prosty sygnał "strzał zostanie anulowany": linia półprzezroczysta.
         Color c = aimLine.startColor;
         c.a = valid ? 1f : 0.35f;
         aimLine.startColor = c;
@@ -140,14 +130,12 @@ public class AimController : MonoBehaviour
 
     static bool IsPointerOverUi()
     {
-        // Uwaga (dotyk + nowy Input System): w razie problemów użyj IsPointerOverGameObject(touchId).
         return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
     }
 
     static void ReadPointer(out Vector2 position, out bool pressed)
     {
 #if ENABLE_INPUT_SYSTEM
-        // Pointer = mysz, rysik albo ekran dotykowy.
         Pointer p = Pointer.current;
         if (p == null)
         {

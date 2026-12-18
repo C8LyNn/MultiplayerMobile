@@ -1,13 +1,6 @@
 using Unity.Netcode;
 using UnityEngine;
 
-/// <summary>
-/// Ruch pojedynczej kulki.
-/// - Fizykę liczy WYŁĄCZNIE host (serwer). Na klientach Rigidbody2D jest Kinematic,
-///   a pozycję ustawia NetworkTransform (nie dodawaj NetworkRigidbody2D).
-/// - Wartości fizyczne pochodzą z BallData (zmieniaj je tam, nie w inspektorze Rigidbody).
-/// - Nie trzymamy własnej kopii prędkości: źródłem prawdy jest Rigidbody2D.
-/// </summary>
 [RequireComponent(typeof(Rigidbody2D))]
 public class BallMovement : NetworkBehaviour
 {
@@ -17,7 +10,6 @@ public class BallMovement : NetworkBehaviour
     float stopSpeedSqr;
     float belowTimer;
 
-    /// <summary>Tylko na serwerze: czy kulka jest w ruchu.</summary>
     public bool IsMoving { get; private set; }
 
     Vector2 Velocity
@@ -43,13 +35,12 @@ public class BallMovement : NetworkBehaviour
         ApplyData();
     }
 
-    /// <summary>Jedyne miejsce, które kopiuje wartości z BallData do komponentów fizyki.</summary>
     void ApplyData()
     {
         BallData d = ball != null ? ball.Data : null;
         if (d == null)
         {
-            Debug.LogError($"{name}: brak BallData w komponencie Ball.", this);
+            Debug.LogError($"{name}: missing BallData in the Ball component.", this);
             return;
         }
 
@@ -75,15 +66,11 @@ public class BallMovement : NetworkBehaviour
         }
         else
         {
-            // Klient tylko odtwarza ruch: pozycję ustawia NetworkTransform.
             rb.bodyType = RigidbodyType2D.Kinematic;
             rb.interpolation = RigidbodyInterpolation2D.None;
         }
     }
 
-    /// <summary>
-    /// Serwer: wystrzał. Prędkość startowa zależy od naciągu (0..1) i nie zależy od masy.
-    /// </summary>
     public bool Launch(Vector2 direction, float power01)
     {
         if (!IsServer || ball.Data == null || direction.sqrMagnitude < 1e-6f) return false;
@@ -103,19 +90,16 @@ public class BallMovement : NetworkBehaviour
 
         if (speedSqr >= stopSpeedSqr)
         {
-            // Szybka kulka = w ruchu (także gdy ktoś ją popchnął, gdy leżała).
             IsMoving = true;
             belowTimer = 0f;
         }
         else if (IsMoving)
         {
-            // Opóźnienie chroni przed zatrzymaniem tuż przed kolejnym zderzeniem.
             belowTimer += Time.fixedDeltaTime;
             if (belowTimer >= ball.Data.stopDelay) Stop();
         }
     }
 
-    /// <summary>Serwer: natychmiast zeruje ruch (też awaryjnie, np. po limicie czasu symulacji).</summary>
     public void Stop()
     {
         if (!IsServer) return;

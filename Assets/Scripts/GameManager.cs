@@ -6,70 +6,62 @@ using UnityEngine.SceneManagement;
 public enum MatchState
 {
     WaitingForPlayers,
-    Aiming,       // aktualny gracz celuje i strzela
-    Simulating,   // kulki się poruszają
+    Aiming,
+    Simulating,
     GameOver
 }
 
-/// <summary>
-/// Mechanizm tur/rund i zasad meczu. Obiekt umieszczony W SCENIE GRY z komponentem NetworkObject.
-///
-/// Pętla tury (tylko serwer):
-///   Aiming -> (strzał) -> Simulating -> (wszystkie kulki stoją) -> rozliczenie tury:
-///     1) kulki aktualnego gracza w strefie przeciwnika ranią bazę przeciwnika,
-///     2) sprawdzenie zwycięstwa (baza 0 HP) lub limitu tur,
-///     3) zmiana gracza -> Aiming.
-///
-/// "Runda" = jedna tura jednego gracza (TurnNumber); mecz kończy zwycięstwo albo limit tur.
-/// Klienci tylko czytają NetworkVariable i wysyłają strzał przez PlayerNet.SubmitShotRpc.
-/// </summary>
 public class GameManager : NetworkBehaviour
 {
     public static GameManager Instance { get; private set; }
 
-    [Header("Zasady meczu")]
+    [Header("Match rules")]
     [SerializeField] int startingBaseHp = 20;
     [SerializeField] int maxTurns = 50;
-    [Tooltip("Ile strzałów ma gracz w jednej turze.")]
+    [Tooltip("How many shots a player has per turn.")]
     [SerializeField] int shotsPerTurn = 1;
-    [Tooltip("Ile HP bazy traci przeciwnik za każdą Twoją kulkę w jego strefie (na koniec Twojej tury).")]
+    [Tooltip("How much base HP the opponent loses for each of your balls in their zone (at the end of your turn).")]
     [SerializeField] int zoneDamagePerBall = 1;
-    [Tooltip("Limit czasu na strzał w sekundach. 0 = bez limitu.")]
+    [Tooltip("How many balls (from the deck, in order) a player gets at the start of the match.")]
+    [SerializeField] int startingBalls = 0;
+    [Tooltip("How many new balls appear at the start of EACH player turn (keeps the game flowing).")]
+    [SerializeField] int ballsPerTurn = 1;
+    [Tooltip("Maximum number of living balls per player.")]
+    [SerializeField] int maxBallsPerPlayer = 10;
+    [Tooltip("A spawn point is free if no ball is closer than this distance.")]
+    [SerializeField] float spawnClearRadius = 0.6f;
+    [Tooltip("Time limit to shoot, in seconds. 0 = no limit.")]
     [SerializeField] float aimTimeLimit = 0f;
-    [Tooltip("Awaryjny limit trwania symulacji (s). Po nim wszystkie kulki są zatrzymywane.")]
+    [Tooltip("Emergency limit for simulation duration (s). After it, all balls are stopped.")]
     [SerializeField] float maxSimulationSeconds = 25f;
-    [Tooltip("Który gracz zaczyna: 0 = gracz 1, 1 = gracz 2.")]
+    [Tooltip("Which player starts: 0 = player 1, 1 = player 2.")]
     [SerializeField] int firstPlayer = 0;
 
-    [Header("Plansza")]
-    [Tooltip("Prefaby kulek gracza 1 (talia). Muszą być w Network Prefabs List.")]
+    [Header("Board")]
+    [Tooltip("Ball prefabs for player 1 (deck, dealt in order and cyclically). Must be in the Network Prefabs List.")]
     [SerializeField] NetworkObject[] deckPlayer1;
     [SerializeField] NetworkObject[] deckPlayer2;
-    [Tooltip("Pozycje startowe; i-ta kulka z talii trafia na i-ty punkt.")]
+    [Tooltip("Player spawn points (launcher). A new ball appears at the first FREE point.")]
     [SerializeField] Transform[] spawnPlayer1;
     [SerializeField] Transform[] spawnPlayer2;
     [SerializeField] BaseZone[] baseZones;
-    [Tooltip("Scena, do której wracamy z podsumowania (musi być w Build Settings).")]
+    [Tooltip("Scene to return to from the summary (must be in Build Settings).")]
     [SerializeField] string lobbySceneName = "MainMenu";
 
-    // --- Stan synchronizowany (zapis tylko serwer) ---
     public NetworkVariable<MatchState> State = new NetworkVariable<MatchState>(MatchState.WaitingForPlayers);
     public NetworkVariable<int> CurrentPlayer = new NetworkVariable<int>(0);
     public NetworkVariable<int> TurnNumber = new NetworkVariable<int>(0);
     public NetworkVariable<int> ShotsLeft = new NetworkVariable<int>(0);
     public NetworkVariable<int> BaseHpP1 = new NetworkVariable<int>(0);
     public NetworkVariable<int> BaseHpP2 = new NetworkVariable<int>(0);
-    /// <summary>Po GameOver: 0 / 1 = zwycięzca, -1 = remis.</summary>
     public NetworkVariable<int> Winner = new NetworkVariable<int>(-1);
     public NetworkVariable<ulong> ClientP1 = new NetworkVariable<ulong>(0);
     public NetworkVariable<ulong> ClientP2 = new NetworkVariable<ulong>(0);
 
-    // --- Stan lokalny serwera ---
     bool matchStarted;
+    readonly int[] nextDeckIndex = new int[2];
     float aimDeadline;
     float simulationStart;
-
-    // ------------------------------------------------------------------ pomocnicze (serwer i klient)
 
     public int GetBaseHp(int player) => player == 0 ? BaseHpP1.Value : BaseHpP2.Value;
 
@@ -80,12 +72,10 @@ public class GameManager : NetworkBehaviour
         return -1;
     }
 
-    /// <summary>Indeks gracza na tej maszynie (0/1), -1 jeśli mecz jeszcze się nie zaczął.</summary>
     public int LocalPlayerIndex => State.Value == MatchState.WaitingForPlayers ? -1 : PlayerIndexOf(NetworkManager.LocalClientId);
 
     public bool IsLocalPlayersTurn => LocalPlayerIndex >= 0 && CurrentPlayer.Value == LocalPlayerIndex;
 
-    /// <summary>Tylko do UX po stronie klienta; serwer i tak sprawdza wszystko jeszcze raz.</summary>
     public bool CanLocalShoot(Ball ball)
     {
         return ball != null
@@ -96,14 +86,11 @@ public class GameManager : NetworkBehaviour
                && ball.OwnerPlayer.Value == LocalPlayerIndex;
     }
 
-    // ------------------------------------------------------------------ cykl życia
-
     public override void OnNetworkSpawn()
     {
         Instance = this;
         if (!IsServer) return;
 
-        // Start meczu dopiero, gdy obaj klienci mają załadowaną scenę.
         NetworkManager.SceneManager.OnSceneEvent += OnSceneEvent;
         NetworkManager.OnClientDisconnectCallback += OnClientDisconnected;
     }
@@ -133,10 +120,8 @@ public class GameManager : NetworkBehaviour
         if (!IsServer || !IsSpawned || !matchStarted || State.Value == MatchState.GameOver) return;
 
         int leaver = PlayerIndexOf(clientId);
-        if (leaver >= 0) EndMatch(1 - leaver);   // walkower
+        if (leaver >= 0) EndMatch(1 - leaver);
     }
-
-    // ------------------------------------------------------------------ start / restart (serwer)
 
     void TryStartMatch()
     {
@@ -146,7 +131,7 @@ public class GameManager : NetworkBehaviour
         if (ids.Count < 2) return;
 
         matchStarted = true;
-        ClientP1.Value = ids[0];   // host łączy się pierwszy, więc jest graczem 1
+        ClientP1.Value = ids[0];
         ClientP2.Value = ids[1];
 
         BaseHpP1.Value = startingBaseHp;
@@ -154,24 +139,58 @@ public class GameManager : NetworkBehaviour
         Winner.Value = -1;
         TurnNumber.Value = 1;
 
-        SpawnDeck(0, deckPlayer1, spawnPlayer1);
-        SpawnDeck(1, deckPlayer2, spawnPlayer2);
+        nextDeckIndex[0] = 0;
+        nextDeckIndex[1] = 0;
+        SpawnBalls(0, startingBalls);
+        SpawnBalls(1, startingBalls);
 
         BeginTurn(firstPlayer);
     }
 
-    void SpawnDeck(int player, NetworkObject[] deck, Transform[] points)
+    void SpawnBalls(int player, int count)
     {
-        int count = Mathf.Min(deck.Length, points.Length);
+        NetworkObject[] deck = player == 0 ? deckPlayer1 : deckPlayer2;
+        Transform[] points = player == 0 ? spawnPlayer1 : spawnPlayer2;
+        if (deck == null || deck.Length == 0 || points == null || points.Length == 0) return;
+
         for (int i = 0; i < count; i++)
         {
-            NetworkObject instance = Instantiate(deck[i], points[i].position, Quaternion.identity);
-            instance.Spawn(true);   // true = zniszczy się razem ze sceną
+            if (CountAliveBalls(player) >= maxBallsPerPlayer) return;
+
+            Transform point = FindFreeSpawnPoint(points);
+            if (point == null) return;
+
+            NetworkObject prefab = deck[nextDeckIndex[player] % deck.Length];
+            nextDeckIndex[player]++;
+
+            NetworkObject instance = Instantiate(prefab, point.position, Quaternion.identity);
+            instance.Spawn(true);
             instance.GetComponent<Ball>().InitServer(player);
         }
     }
 
-    /// <summary>Serwer: nowy mecz (rewanż) na tej samej scenie.</summary>
+    Transform FindFreeSpawnPoint(Transform[] points)
+    {
+        float clearSqr = spawnClearRadius * spawnClearRadius;
+        foreach (Transform p in points)
+        {
+            if (p == null) continue;
+
+            bool free = true;
+            foreach (Ball b in Ball.All)
+            {
+                Vector2 delta = (Vector2)b.transform.position - (Vector2)p.position;
+                if (delta.sqrMagnitude < clearSqr)
+                {
+                    free = false;
+                    break;
+                }
+            }
+            if (free) return p;
+        }
+        return null;
+    }
+
     public void ServerRestart()
     {
         if (!IsServer) return;
@@ -185,23 +204,22 @@ public class GameManager : NetworkBehaviour
         TryStartMatch();
     }
 
-    /// <summary>Serwer: wszyscy wracają do sceny lobby/menu.</summary>
     public void ServerReturnToLobby()
     {
         if (!IsServer) return;
         NetworkManager.SceneManager.LoadScene(lobbySceneName, LoadSceneMode.Single);
     }
 
-    // ------------------------------------------------------------------ tura (serwer)
-
     void BeginTurn(int player)
     {
         CurrentPlayer.Value = player;
+
+        SpawnBalls(player, ballsPerTurn);
+
         ShotsLeft.Value = shotsPerTurn;
         ArmAimTimer();
         State.Value = MatchState.Aiming;
 
-        // Gracz bez żywych kulek nie ma czym strzelać: tura jest pomijana.
         if (!HasAliveBall(player)) ResolveTurn();
     }
 
@@ -210,7 +228,6 @@ public class GameManager : NetworkBehaviour
         aimDeadline = aimTimeLimit > 0f ? Time.time + aimTimeLimit : float.PositiveInfinity;
     }
 
-    /// <summary>Wywoływane przez PlayerNet.SubmitShotRpc na serwerze. Pełna walidacja.</summary>
     public void ServerHandleShot(ulong senderClientId, NetworkObjectReference ballRef, Vector2 direction, float power01)
     {
         if (!IsServer) return;
@@ -218,11 +235,11 @@ public class GameManager : NetworkBehaviour
         if (ShotsLeft.Value <= 0) return;
 
         int shooter = PlayerIndexOf(senderClientId);
-        if (shooter < 0 || shooter != CurrentPlayer.Value) return;           // nie Twoja tura
+        if (shooter < 0 || shooter != CurrentPlayer.Value) return;
 
         if (!ballRef.TryGet(out NetworkObject no)) return;
         if (!no.TryGetComponent(out Ball ball)) return;
-        if (!ball.IsAlive || ball.OwnerPlayer.Value != shooter) return;      // nie Twoja kulka
+        if (!ball.IsAlive || ball.OwnerPlayer.Value != shooter) return;
         if (ball.Movement.IsMoving) return;
 
         if (float.IsNaN(direction.x) || float.IsNaN(direction.y) || float.IsNaN(power01)) return;
@@ -239,7 +256,6 @@ public class GameManager : NetworkBehaviour
     {
         if (!IsServer || !IsSpawned) return;
 
-        // Przekroczony czas na strzał: tura przepada (rozliczenie strefy nadal działa).
         if (State.Value == MatchState.Aiming && Time.time > aimDeadline)
         {
             ShotsLeft.Value = 0;
@@ -255,7 +271,6 @@ public class GameManager : NetworkBehaviour
         {
             if (Time.time - simulationStart < maxSimulationSeconds) return;
 
-            // Zabezpieczenie: nie zawieszamy gry, gdy coś nie chce stanąć.
             foreach (Ball b in Ball.All) b.Movement.Stop();
         }
 
@@ -275,7 +290,6 @@ public class GameManager : NetworkBehaviour
     {
         if (ShotsLeft.Value > 0)
         {
-            // Gracz ma jeszcze strzały w tej turze.
             ArmAimTimer();
             State.Value = MatchState.Aiming;
             return;
@@ -283,13 +297,11 @@ public class GameManager : NetworkBehaviour
         ResolveTurn();
     }
 
-    /// <summary>Koniec tury aktualnego gracza.</summary>
     void ResolveTurn()
     {
         int me = CurrentPlayer.Value;
         int enemy = 1 - me;
 
-        // 1) Kulki w strefie przeciwnika ranią jego bazę (po 1 HP za kulkę).
         BaseZone enemyZone = ZoneOf(enemy);
         if (enemyZone != null)
         {
@@ -297,21 +309,18 @@ public class GameManager : NetworkBehaviour
             if (inZone > 0) DamageBase(enemy, inZone * zoneDamagePerBall);
         }
 
-        // 2) Zwycięstwo przez zbicie bazy.
         if (GetBaseHp(enemy) <= 0)
         {
             EndMatch(me);
             return;
         }
 
-        // 3) Limit tur.
         if (TurnNumber.Value >= maxTurns)
         {
             DecideByHpThenBalls();
             return;
         }
 
-        // 4) Następna tura, drugi gracz.
         TurnNumber.Value++;
         BeginTurn(enemy);
     }
@@ -322,7 +331,7 @@ public class GameManager : NetworkBehaviour
         {
             if (z != null && z.OwnerPlayer == owner) return z;
         }
-        Debug.LogError($"Brak BaseZone dla gracza {owner} w GameManager.baseZones.", this);
+        Debug.LogError($"Missing BaseZone for player {owner} in GameManager.baseZones.", this);
         return null;
     }
 
@@ -342,7 +351,7 @@ public class GameManager : NetworkBehaviour
         }
 
         int b1 = CountAliveBalls(0), b2 = CountAliveBalls(1);
-        EndMatch(b1 == b2 ? -1 : (b1 > b2 ? 0 : 1));   // -1 = remis
+        EndMatch(b1 == b2 ? -1 : (b1 > b2 ? 0 : 1));
     }
 
     int CountAliveBalls(int player)

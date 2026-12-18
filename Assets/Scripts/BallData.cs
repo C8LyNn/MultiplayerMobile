@@ -1,55 +1,50 @@
 using UnityEngine;
 
-/// <summary>
-/// Konfiguracja TYPU kulki (designer edytuje tylko to).
-/// Assety tworzysz: PPM w Project -> Create -> Core Clash -> Ball Data.
-/// Wartości fizyczne są kopiowane do Rigidbody2D/Collidera przez BallMovement.ApplyData().
-/// </summary>
 [CreateAssetMenu(menuName = "Core Clash/Ball Data", fileName = "BallData")]
 public class BallData : ScriptableObject
 {
-    [Header("Opis")]
+    [Header("Description")]
     public string displayName = "Standard";
     public Sprite icon;
 
-    [Header("Zdrowie")]
+    [Header("Health")]
     [Min(1)] public int maxHp = 20;
 
-    [Header("Fizyka (kopiowane do Rigidbody2D)")]
+    [Header("Physics (copied to Rigidbody2D)")]
     [Min(0.01f)] public float mass = 1f;
 
-    [Tooltip("Opór powietrza = Linear Damping. Im większy, tym szybciej kulka wytraca prędkość.")]
+    [Tooltip("Air drag (Linear Damping). The higher it is, the faster the ball loses speed.")]
     [Min(0f)] public float airDrag = 1.5f;
 
     [Min(0f)] public float angularDrag = 5f;
 
-    [Tooltip("Zablokuj obrót (ikony na kulkach zwykle nie powinny się kręcić).")]
+    [Tooltip("Lock rotation (icons on balls usually should not spin).")]
     public bool freezeRotation = true;
 
-    [Tooltip("Tarcie i odbijalność. W 2D najlepiej Friction = 0, Bounciness 0.6-1.")]
+    [Tooltip("Friction and bounciness. In 2D, Friction = 0 and Bounciness 0.6-1 work best.")]
     public PhysicsMaterial2D material;
 
-    [Header("Strzał")]
-    [Tooltip("Prędkość startowa (jednostki/s) przy pełnym naciągu.")]
+    [Header("Shot")]
+    [Tooltip("Launch speed (units/s) at full pull.")]
     [Min(0.1f)] public float maxShotSpeed = 12f;
 
-    [Tooltip("Prędkość startowa przy minimalnym naciągu.")]
+    [Tooltip("Launch speed at minimum pull.")]
     [Min(0f)] public float minShotSpeed = 2f;
 
-    [Header("Zatrzymywanie")]
-    [Tooltip("Poniżej tej prędkości kulka jest uznawana za wolną.")]
+    [Header("Stopping")]
+    [Tooltip("Below this speed the ball is considered slow.")]
     [Min(0.01f)] public float stopSpeed = 0.15f;
 
-    [Tooltip("Jak długo (s) prędkość musi być poniżej progu, zanim kulka zostanie zatrzymana.")]
+    [Tooltip("How long (s) the speed must stay below the threshold before the ball is stopped.")]
     [Min(0f)] public float stopDelay = 0.2f;
 
-    [Header("Obrażenia ze zderzeń")]
-    [Tooltip("Poniżej tej prędkości względnej zderzenie nie rani.")]
+    [Header("Collision damage")]
+    [Tooltip("Below this relative speed a collision deals no damage.")]
     [Min(0f)] public float minImpactSpeed = 2f;
 
-    [Tooltip("Obrażenia = (prędkość względna - próg) * ten mnożnik, zaokrąglone w górę.")]
+    [Tooltip("Damage = (relative speed - threshold) * this multiplier, rounded up.")]
     [Min(0f)] public float damagePerSpeed = 1f;
 
-    [Tooltip("Górny limit obrażeń z jednego zderzenia.")]
+    [Tooltip("Maximum damage from a single collision.")]
     [Min(1)] public int maxImpactDamage = 10;
 }

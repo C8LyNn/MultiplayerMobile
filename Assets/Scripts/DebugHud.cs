@@ -1,11 +1,6 @@
 using Unity.Netcode;
 using UnityEngine;
 
-/// <summary>
-/// TYMCZASOWY interfejs (IMGUI) do testowania: menu hostuj/dołącz, lobby, podgląd tury i HP.
-/// Umieść na tym samym obiekcie co ConnectionManager (przetrwa zmianę sceny).
-/// Docelowe UI (Canvas) zrobi reszta zespołu, bazując na tych samych wywołaniach.
-/// </summary>
 public class DebugHud : MonoBehaviour
 {
     [SerializeField] float uiScale = 1.5f;
@@ -25,7 +20,7 @@ public class DebugHud : MonoBehaviour
         NetworkManager nm = NetworkManager.Singleton;
         ConnectionManager cm = ConnectionManager.Instance;
 
-        if (nm == null || cm == null) GUILayout.Label("Brak NetworkManager lub ConnectionManager w scenie.");
+        if (nm == null || cm == null) GUILayout.Label("NetworkManager or ConnectionManager missing in the scene.");
         else if (!nm.IsListening) DrawMenu(cm);
         else if (GameManager.Instance == null) DrawLobby(nm, cm);
         else DrawMatch(nm, GameManager.Instance);
@@ -40,16 +35,16 @@ public class DebugHud : MonoBehaviour
         GUILayout.Label("CORE CLASH");
         GUI.enabled = !cm.IsBusy;
 
-        GUILayout.Label("Gra online (Relay)");
+        GUILayout.Label("Online game (Relay)");
         sessionName = GUILayout.TextField(sessionName, 24);
-        if (GUILayout.Button("Hostuj grę")) _ = cm.HostAsync(sessionName);
+        if (GUILayout.Button("Host game")) _ = cm.HostAsync(sessionName);
 
         GUILayout.BeginHorizontal();
         joinCode = GUILayout.TextField(joinCode, 8, GUILayout.Width(140));
-        if (GUILayout.Button("Dołącz kodem")) _ = cm.JoinByCodeAsync(joinCode);
+        if (GUILayout.Button("Join by code")) _ = cm.JoinByCodeAsync(joinCode);
         GUILayout.EndHorizontal();
 
-        if (GUILayout.Button("Odśwież listę serwerów")) _ = cm.RefreshSessionsAsync();
+        if (GUILayout.Button("Refresh server list")) _ = cm.RefreshSessionsAsync();
         foreach (var s in cm.LastQuery)
         {
             string label = $"{s.Name}  ({s.MaxPlayers - s.AvailableSlots}/{s.MaxPlayers})";
@@ -57,11 +52,11 @@ public class DebugHud : MonoBehaviour
         }
 
         GUILayout.Space(10);
-        GUILayout.Label("Bez internetu (po IP)");
+        GUILayout.Label("Offline (by IP)");
         directIp = GUILayout.TextField(directIp, 40);
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("Host (IP)")) cm.HostDirect();
-        if (GUILayout.Button("Dołącz (IP)")) cm.JoinDirect(directIp);
+        if (GUILayout.Button("Join (IP)")) cm.JoinDirect(directIp);
         GUILayout.EndHorizontal();
 
         GUI.enabled = true;
@@ -70,46 +65,46 @@ public class DebugHud : MonoBehaviour
     void DrawLobby(NetworkManager nm, ConnectionManager cm)
     {
         GUILayout.Label("LOBBY");
-        if (!string.IsNullOrEmpty(cm.JoinCode)) GUILayout.Label($"Kod sesji: {cm.JoinCode}");
-        GUILayout.Label($"Gracze: {nm.ConnectedClientsIds.Count}/2");
+        if (!string.IsNullOrEmpty(cm.JoinCode)) GUILayout.Label($"Session code: {cm.JoinCode}");
+        GUILayout.Label($"Players: {nm.ConnectedClientsIds.Count}/2");
 
         if (nm.IsServer)
         {
             GUI.enabled = nm.ConnectedClientsIds.Count >= 2;
-            if (GUILayout.Button("Start gry")) cm.StartGame();
+            if (GUILayout.Button("Start game")) cm.StartGame();
             GUI.enabled = true;
         }
         else
         {
-            GUILayout.Label("Czekamy, aż host rozpocznie grę...");
+            GUILayout.Label("Waiting for the host to start the game...");
         }
 
-        if (GUILayout.Button("Wyjdź")) _ = cm.LeaveAsync();
+        if (GUILayout.Button("Leave")) _ = cm.LeaveAsync();
     }
 
     void DrawMatch(NetworkManager nm, GameManager gm)
     {
         int me = gm.LocalPlayerIndex;
-        GUILayout.Label($"Jesteś: Gracz {me + 1}");
-        GUILayout.Label($"Baza G1: {gm.BaseHpP1.Value}   Baza G2: {gm.BaseHpP2.Value}");
-        GUILayout.Label($"Tura {gm.TurnNumber.Value}  |  rusza się: Gracz {gm.CurrentPlayer.Value + 1}  |  strzałów: {gm.ShotsLeft.Value}");
+        GUILayout.Label($"You are: Player {me + 1}");
+        GUILayout.Label($"Base P1: {gm.BaseHpP1.Value}   Base P2: {gm.BaseHpP2.Value}");
+        GUILayout.Label($"Turn {gm.TurnNumber.Value}  |  moving: Player {gm.CurrentPlayer.Value + 1}  |  shots: {gm.ShotsLeft.Value}");
 
         switch (gm.State.Value)
         {
-            case MatchState.WaitingForPlayers: GUILayout.Label("Czekamy na graczy..."); break;
-            case MatchState.Aiming: GUILayout.Label(gm.IsLocalPlayersTurn ? "TWOJA TURA: przeciągnij swoją kulkę" : "Tura przeciwnika"); break;
-            case MatchState.Simulating: GUILayout.Label("Kulki w ruchu..."); break;
+            case MatchState.WaitingForPlayers: GUILayout.Label("Waiting for players..."); break;
+            case MatchState.Aiming: GUILayout.Label(gm.IsLocalPlayersTurn ? "YOUR TURN: drag your ball" : "Opponent's turn"); break;
+            case MatchState.Simulating: GUILayout.Label("Balls in motion..."); break;
             case MatchState.GameOver:
                 int w = gm.Winner.Value;
-                GUILayout.Label(w < 0 ? "KONIEC: remis" : $"KONIEC: wygrywa Gracz {w + 1}");
+                GUILayout.Label(w < 0 ? "GAME OVER: draw" : $"GAME OVER: Player {w + 1} wins");
                 if (nm.IsServer)
                 {
                     if (GUILayout.Button("Restart")) gm.ServerRestart();
-                    if (GUILayout.Button("Powrót do lobby")) gm.ServerReturnToLobby();
+                    if (GUILayout.Button("Back to lobby")) gm.ServerReturnToLobby();
                 }
                 else
                 {
-                    GUILayout.Label("Host decyduje o rewanżu.");
+                    GUILayout.Label("The host decides on a rematch.");
                 }
                 break;
         }

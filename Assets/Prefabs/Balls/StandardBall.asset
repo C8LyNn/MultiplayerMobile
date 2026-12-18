@@ -19,7 +19,7 @@ MonoBehaviour:
   airDrag: 1.5
   angularDrag: 5
   freezeRotation: 1
-  material: {fileID: 0}
+  material: {fileID: 6200000, guid: a3dd85bf752711e4f807ab337d3a501a, type: 2}
   maxShotSpeed: 12
   minShotSpeed: 2
   stopSpeed: 0.15

@@ -162,7 +162,7 @@ BoxCollider2D:
   m_Enabled: 1
   serializedVersion: 3
   m_Density: 1
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 6200000, guid: 3f4f555ae43607e4aa48de17f5d38e05, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -334,6 +334,10 @@ MonoBehaviour:
   maxTurns: 50
   shotsPerTurn: 1
   zoneDamagePerBall: 1
+  startingBalls: 0
+  ballsPerTurn: 1
+  maxBallsPerPlayer: 10
+  spawnClearRadius: 0.6
   aimTimeLimit: 0
   maxSimulationSeconds: 25
   firstPlayer: 0
@@ -345,7 +349,9 @@ MonoBehaviour:
   - {fileID: 1115770699}
   spawnPlayer2:
   - {fileID: 673579651}
-  baseZones: []
+  baseZones:
+  - {fileID: 1725957603}
+  - {fileID: 337148545}
   lobbySceneName: MainMenu
   State:
     UpdateTraits:
@@ -594,7 +600,7 @@ BoxCollider2D:
   m_Enabled: 1
   serializedVersion: 3
   m_Density: 1
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 6200000, guid: 3f4f555ae43607e4aa48de17f5d38e05, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -940,7 +946,7 @@ BoxCollider2D:
   m_Enabled: 1
   serializedVersion: 3
   m_Density: 1
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 6200000, guid: 3f4f555ae43607e4aa48de17f5d38e05, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -1174,7 +1180,7 @@ BoxCollider2D:
   m_Enabled: 1
   serializedVersion: 3
   m_Density: 1
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 6200000, guid: 3f4f555ae43607e4aa48de17f5d38e05, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0

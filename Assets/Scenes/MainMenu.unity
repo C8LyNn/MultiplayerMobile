@@ -167,7 +167,7 @@ MonoBehaviour:
   NetworkManagerExpanded: 0
   NetworkConfig:
     ProtocolVersion: 0
-    NetworkTransport: {fileID: 0}
+    NetworkTransport: {fileID: 276087200}
     PlayerPrefab: {fileID: 5300870476520314088, guid: 1082e139d367c044896beaa519136076, type: 3}
     Prefabs:
       NetworkPrefabsLists:
@@ -286,7 +286,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b0dd6a613d5a2134d9be3cbb959ddb83, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DebugHud
-  uiScale: 1.5
+  uiScale: 3
   showBallHp: 1
 --- !u!1 &2093547234
 GameObject:
